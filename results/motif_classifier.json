@@ -1,0 +1,20 @@
+{
+  "cv_roc_auc": 0.7217351893816769,
+  "n_pos": 100,
+  "n_total": 3189,
+  "feature_importances": {
+    "vc_ratio": 0.08289377487886564,
+    "delay_ratio": 0.07079315353837139,
+    "pigouvian_externality": 0.09058956622813114,
+    "free_flow_time": 0.12767108592591989,
+    "capacity": 0.10957461617033258,
+    "u_out_degree": 0.033212702456300605,
+    "v_in_degree": 0.02335235713960494,
+    "upstream_max_vc": 0.134041911070855,
+    "downstream_max_vc": 0.08041486871155006,
+    "bottleneck_feed_ratio": 0.13585052309991547,
+    "detour_ratio": 0.08767785530954658,
+    "two_hop_bypasses": 0.009063860518279676,
+    "is_link_ramp": 0.014863724952327032
+  }
+}

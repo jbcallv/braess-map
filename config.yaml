@@ -1,0 +1,134 @@
+seed: 42
+
+solver:
+  max_iterations: 1500
+  relative_gap_tol: 5.0e-6
+  step_search_iters: 30
+  min_positive_flow: 1.0e-9
+
+strict_solver:
+  max_iterations: 2500
+  relative_gap_tol: 1.0e-6
+  step_search_iters: 32
+  min_positive_flow: 1.0e-9
+
+discovery:
+  top_k_verify: 30
+  multi_edge_k: 3
+  multi_edge_beam: 6
+  adjoint_damping: 1.0e-6
+  adjoint_cg_tol: 1.0e-7
+  adjoint_cg_max_iter: 300
+  finite_diff_eps: 1.0e-3
+  relax_steps: 25
+  relax_lr: 0.25
+  relax_penalty_scale: 5.0
+  target_tti: 1.40
+
+demand_sweep:
+  multipliers: [0.6, 0.8, 1.0, 1.2, 1.4]
+  bpr_betas: [2.0, 4.0, 6.0]
+
+tntp_networks:
+  - name: SiouxFalls
+    folder: SiouxFalls
+    net_file: SiouxFalls_net.tntp
+    trips_file: SiouxFalls_trips.tntp
+    exhaustive_single: true
+  - name: Eastern-Massachusetts
+    folder: Eastern-Massachusetts
+    net_file: EMA_net.tntp
+    trips_file: EMA_trips.tntp
+    exhaustive_single: true
+  - name: Anaheim
+    folder: Anaheim
+    net_file: Anaheim_net.tntp
+    trips_file: Anaheim_trips.tntp
+    exhaustive_single: true
+  - name: Winnipeg
+    folder: Winnipeg
+    net_file: Winnipeg_net.tntp
+    trips_file: Winnipeg_trips.tntp
+    exhaustive_single: false
+  - name: Chicago-Sketch
+    folder: Chicago-Sketch
+    net_file: ChicagoSketch_net.tntp
+    trips_file: ChicagoSketch_trips.tntp
+    exhaustive_single: false
+
+osm_cities:
+  - name: boston
+    label: "Boston, MA"
+    state_abbr: ma
+    state_fips: "25"
+    county_fips: ["025", "017", "021"]
+    center_lat: 42.3555
+    center_lon: -71.0605
+    radius_m: 3200
+    demand_scale: 0.22
+  - name: manhattan
+    label: "Manhattan, NY"
+    state_abbr: ny
+    state_fips: "36"
+    county_fips: ["061"]
+    center_lat: 40.7549
+    center_lon: -73.9840
+    radius_m: 3000
+    demand_scale: 0.08
+  - name: san_francisco
+    label: "San Francisco, CA"
+    state_abbr: ca
+    state_fips: "06"
+    county_fips: ["075"]
+    center_lat: 37.7897
+    center_lon: -122.4014
+    radius_m: 3200
+    demand_scale: 0.18
+  - name: chicago
+    label: "Chicago, IL"
+    state_abbr: il
+    state_fips: "17"
+    county_fips: ["031"]
+    center_lat: 41.8827
+    center_lon: -87.6278
+    radius_m: 3200
+    demand_scale: 0.14
+  - name: seattle
+    label: "Seattle, WA"
+    state_abbr: wa
+    state_fips: "53"
+    county_fips: ["033"]
+    center_lat: 47.6101
+    center_lon: -122.3344
+    radius_m: 3200
+    demand_scale: 0.22
+  - name: pittsburgh
+    label: "Pittsburgh, PA"
+    state_abbr: pa
+    state_fips: "42"
+    county_fips: ["003"]
+    center_lat: 40.4406
+    center_lon: -79.9959
+    radius_m: 3200
+    demand_scale: 0.25
+    exhaustive_single: true
+  - name: washington_dc
+    label: "Washington, DC"
+    state_abbr: dc
+    state_fips: "11"
+    county_fips: ["001"]
+    center_lat: 38.9025
+    center_lon: -77.0369
+    radius_m: 3200
+    demand_scale: 0.18
+    exhaustive_single: false
+  - name: austin
+    label: "Austin, TX"
+    state_abbr: tx
+    state_fips: "48"
+    county_fips: ["453"]
+    center_lat: 30.2672
+    center_lon: -97.7431
+    radius_m: 3500
+    demand_scale: 0.25
+    exhaustive_single: true

@@ -1,0 +1,285 @@
+\documentclass[10pt,letterpaper]{article}
+\usepackage[margin=0.92in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,array,booktabs,graphicx,hyperref,xcolor,microtype,caption,float}
+\captionsetup{font=small,labelfont=bf}
+\hypersetup{colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black,urlcolor=blue!60!black}
+
+\newtheorem{theorem}{Theorem}
+
+\title{\textbf{Differentiable Discovery of Real-World Braess's Paradox Subgraphs}}
+\author{Braess-Map Research Project\\\small\href{https://jbcallv.com}{\texttt{jbcallv.com}} \;\textbar\; \href{https://github.com/jbcallv/braess-map}{\texttt{github.com/jbcallv/braess-map}}}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Closing a city street normally worsens traffic, yet under \textbf{Braess's Paradox}, removing specific roads can strictly \emph{reduce} total commuter travel time at Wardrop User Equilibrium by preventing selfish routing from overloading shared bottlenecks. Locating such streets on full-resolution urban road networks has long remained computationally intractable: exhaustive single-edge screening requires $O(|E|)$ traffic equilibrium solves, and testing $k$ simultaneous closures scales combinatorially as $O(|E|^k)$—exceeding $10^{29}$ combinations for $k=10$ on a major U.S.\ city.
+
+We introduce \textbf{Adjoint-Guided Braess Discovery (AGBD)}, a matrix-free implicit differentiation framework that computes the sensitivity of total citywide travel time to closing \emph{every} street simultaneously in $O(1)$ equilibrium solves. We diagnose and solve two fundamental failure modes of naive equilibrium gradients on real street grids: (i) collapsing multi-origin flows into a single graph Laplacian fails catastrophically ($0\%$ recall) because two-way streets create physically impossible counter-flow loops, which we cure by projecting Pigouvian congestion externalities onto per-origin acyclic Wardrop bushes (\textbf{MOBA}); and (ii) exact infinitesimal derivatives vanish on Braess streets whose competing bypass carries a small positive reduced-cost gap—yielding $0\%$ recall in Austin, TX—which we cure via a strictly convex \textbf{Reduced-Cost-Penalized Bush Adjoint (RC-MOBA)} combined with self-congestion damping.
+
+Evaluated across \textbf{5 classic TNTP benchmarks} and \textbf{8 full-resolution U.S.\ cities} built from OpenStreetMap arterials and real U.S.\ Census LODES8 commuter flows (uniformly calibrated to rush-hour Travel Time Index $\mathrm{TTI}=1.40$), AGBD achieves \textbf{4.6$\times$--38$\times$ single-edge speedups} over exhaustive brute force and recovers the \textbf{\#1 best Braess street} in Eastern Massachusetts (rank \#1/258), Pittsburgh (\#4/1,403), and Austin (\#1/1,546, lifting recall from \textbf{0\% to 46.2\%}), while betweenness, effective-resistance, and congestion heuristics score \textbf{0/30} on both Anaheim and Pittsburgh. Across 7 of 8 real U.S.\ cities, AGBD uncovers independently verified, connectivity-preserving closures of named streets—including \textbf{East 23rd Street} in Manhattan (\textbf{$-1.01\%$} across affected commuter pairs, \textbf{$-17.0\%$} peak bottleneck relief), \textbf{Boren Avenue} in Seattle (\textbf{$-8.2\%$} bottleneck relief), \textbf{Tremont Street} in Boston (\textbf{$-14.3\%$} bottleneck relief), \textbf{7th Street} in Washington, DC, \textbf{Powell Street} in San Francisco, \textbf{Evergreen Avenue} in Austin, and Pittsburgh's \textbf{North Shore motorway ramp}. Extending iterative AGBD to $k=10$ simultaneous closures boosts citywide savings up to \textbf{6.6$\times$} (Boston: \textbf{$-0.101\%$}, \textbf{1,913--3,826 annual vehicle-hours saved}; Manhattan: \textbf{$-0.102\%$}) while revealing a \textbf{Finite Braess Capacity Law}. Finally, we establish two universal empirical laws: real Braess traps are \textbf{quiet shortcuts feeding loud bottlenecks} (median bottleneck-feed ratio \textbf{2.22 vs.\ 1.73}, $p=0.0013$, 5-fold CV ROC-AUC \textbf{0.722}), and they obey a \textbf{Rush-Hour Band-Pass Law}, hurting traffic at off-peak demand ($0.6\times$) and extreme gridlock ($1.4\times$) while peaking squarely inside normal rush hour ($0.8\times$--$1.2\times$).
+\end{abstract}
+
+\section{Introduction}
+Every urban planner shares the baseline intuition that opening a shortcut or adding road capacity should shorten commutes. In 1968, Dietrich Braess proved the opposite: when drivers selfishly choose their fastest individual route (Wardrop User Equilibrium), adding a shortcut can pull traffic into a worse collective equilibrium—and conversely, \textbf{closing an existing street can strictly speed up traffic for everyone} \cite{braess1968}.
+
+Despite iconic real-world anecdotes—such as the temporary closure of 42nd Street in New York City and the demolition of Seoul's Cheonggyecheon Expressway—systematically identifying \emph{which exact streets} in a modern city act as Braess traps has remained unsolved at scale. Prior work has either brute-forced tiny $\sim$100-node city sketches with a single origin-destination pair \cite{youn2008}, relied on $O(|E|)$ single-link screening and black-box genetic heuristics on legacy regional graphs \cite{bagloee2014,bagloee2019}, differentiated through traffic equilibria solely for \emph{continuous} tolling, capacity tuning, or behavioral calibration \cite{li2020,li2022,seo2026,lee2026,hong2026}, or studied purely topological pruning without congested Wardrop equilibrium \cite{fiorenza2026,shen2026}.
+
+Three core obstacles blocked scalable, trustworthy real-city discovery:
+\begin{enumerate}
+\item \textbf{Combinatorial Intractability:} Exhaustively testing single-edge deletions in a 2,000-edge city requires 2,000 full equilibrium solves. Searching $k=5$ or $k=10$ simultaneous closures on Washington, DC (3,809 edges) entails $\binom{3809}{10}\approx 1.8\times 10^{29}$ subsets—forever beyond brute force.
+\item \textbf{Non-Smooth Active-Set Boundaries:} Standard implicit differentiation computes exact \emph{infinitesimal} derivatives assuming active routes do not switch. Deleting a street is a \emph{finite} structural shock: as we prove empirically on Anaheim and Austin, exact infinitesimal gradients vanish identically on a city's strongest Braess streets whenever the competing bypass is currently slightly slower.
+\item \textbf{Numerical Illusions vs.\ Citywide Dilution:} On multi-thousand-edge city maps, loose equilibrium tolerances produce false ``paradoxes'' that are mere solver noise, while true single-block savings appear tiny when averaged over an entire metro unless affected commuter corridors are measured directly.
+\end{enumerate}
+
+We solve all three challenges with \textbf{Adjoint-Guided Braess Discovery (AGBD)} (Figure~\ref{fig:pipeline}) and a 100\% reproducible zero-illusion benchmark spanning 13 standard and real-world urban road networks.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig1_pipeline_and_method.pdf}
+\caption{\textbf{AGBD architecture and component ablation.} (A) Four-stage pipeline from OpenStreetMap + LODES8 cordon construction through $O(1)$ multi-origin bush adjoint scoring and cold-start independent verification. (B) Component ablation across four exhaustive ground-truth networks demonstrating how single-graph Laplacian adjoints (ALA) collapse on real cities and how reduced-cost smoothing (RC-MOBA) lifts Austin recall from 0\% to 46.2\%.}
+\label{fig:pipeline}
+\end{figure}
+
+\section{Related Work and Novelty Boundary}
+Table~\ref{tab:related} summarizes 2008--2026 literature across transportation science, physics, and differentiable optimization, highlighting the exact blind spots resolved by our framework.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\caption{Positioning against 2008--2026 prior art on Braess detection, differentiable traffic equilibrium, and urban road pruning.}
+\label{tab:related}
+\begin{tabular}{>{\raggedright\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}p{5.5cm}>{\raggedright\arraybackslash}p{5.7cm}}
+\toprule
+\textbf{Prior Work} & \textbf{Scope \& Method} & \textbf{Blind Spot Addressed Here} \\
+\midrule
+Youn, Gastner \& Jeong \cite{youn2008} (\emph{PRL} 2008) & Exhaustive single-edge removal on coarse sketches of Boston ($\sim$88 nodes), NYC ($\sim$125), London ($\sim$82); 1 OD pair. & $O(|E|)$ brute force only; single OD pair; no multi-edge search, scalable gradients, or motif theory. \\
+Bagloee et al.\ \cite{bagloee2014,bagloee2019} (\emph{Transp.\ A} / \emph{TR-A}) & Two-stage Braess Paradox Detection on Winnipeg \& Sioux Falls via brute-force screening + GA/ML surrogate. & Requires $O(|E|)$ screening and black-box heuristics without equilibrium gradients; not evaluated on multi-city OSM+LODES graphs. \\
+Tobin \& Friesz \cite{tobin1988}; Josefsson \& Patriksson \cite{josefsson2007} & Implicit-function and directional-derivative sensitivity analysis of separable Wardrop UE. & Theoretical sensitivity formulas for continuous parameters; not a matrix-free discrete Braess discovery engine. \\
+Li et al.\ \cite{li2020,li2022}; Lee et al.\ \cite{lee2026}; Hong \& Kim \cite{hong2026} & Differentiable bilevel programming / UE layers for continuous tolls, capacities, and parameter calibration. & Continuous interventions only; does not address discrete edge deletion, active-set blindness, or multi-edge street closures. \\
+Seo — UNsim \cite{seo2026} (Apr 2026) & JAX differentiable dynamic traffic simulator (LTM + DUO) for dynamic tolls \& OD calibration. & Pricing/calibration focus; no discrete Braess subgraph discovery or cross-city urban motifs. \\
+Fiorenza, Gorla \& Salvo \cite{fiorenza2026} (\emph{FSTTCS} 2026) & $O(m^2)$ incremental graph check of Roughgarden's purely structural Braess vulnerability. & Topology-only existential check; ignores BPR capacities, real OD demand, equilibrium flows, and travel-time savings. \\
+Shen \cite{shen2026} (\emph{ACM SIGSPATIAL} 2026) & Random, betweenness, and effective-resistance pruning on 27 OSM road networks. & Uncongested shortest-path routing only; zero Wardrop equilibrium and zero Braess's paradox. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Problem Formulation and Methods}
+
+\subsection{Wardrop User Equilibrium and Zero-Illusion Braess Verification}
+Let $G=(V,E)$ be a directed road network with fixed origin-destination demand $D\ge 0$ and Bureau of Public Roads (BPR) link latency functions
+\begin{equation}
+t_a(x_a) = t_a^0 \left(1 + \alpha_a \left(\frac{x_a}{c_a}\right)^{\beta_a}\right),
+\end{equation}
+with free-flow time $t_a^0$, capacity $c_a$, and congestion parameters $(\alpha_a,\beta_a)$ (standard $\alpha=0.15,\beta=4.0$ on OSM graphs). Under \textbf{Wardrop User Equilibrium (UE)}, link flows $x^*(G)$ uniquely minimize Beckmann's convex potential $Z(x)=\sum_{a\in E}\int_0^{x_a} t_a(u)\,du$ over multi-commodity demand-conserving flows $\Omega(G,D)$, yielding Total System Travel Time $\mathrm{TSTT}(G)=\sum_{a\in E} x_a^*(G)\,t_a(x_a^*(G))$.
+
+A physical road subset $S\subset E$ ($|S|=k$) is accepted as a \textbf{verified Braess closure} if and only if:
+\begin{enumerate}
+\item \textbf{Strict 100\% OD Connectivity:} Every positive-demand OD pair $(o,d)$ retains a finite directed path in $G\setminus S$ (zero disconnected demand).
+\item \textbf{Zero-Illusion Threshold:} Independently re-solving cold-start Wardrop UE on $G\setminus S$ satisfies
+\begin{equation}
+\Delta\mathrm{TSTT}(S) = \mathrm{TSTT}(G\setminus S) - \mathrm{TSTT}(G) < -\max\!\Bigl(5\cdot\max(\mathrm{RG}_{\text{base}},\mathrm{RG}_{\text{new}}),\; 10^{-5}\Bigr)\,\mathrm{TSTT}(G),
+\end{equation}
+where $\mathrm{RG}=(\mathrm{TSTT}-\mathrm{SPTT})/\mathrm{TSTT}$ is the relative gap.
+\end{enumerate}
+
+We solve Wardrop UE via Numba-compiled parallel binary-heap Dijkstra all-or-nothing loading inside \textbf{Bi-Conjugate Frank-Wolfe (BFW)} \cite{mitradjieva2013} with 32-step exact bisection line search (\texttt{strict\_solver} tolerance $\mathrm{RG}\le 10^{-6}$). On Sioux Falls, BFW reaches $\mathrm{RG}=7.5\times 10^{-7}$ in $0.21\,$s, reproducing the published $\mathrm{TSTT}=7{,}480{,}107.8$.
+
+\subsection{Pigouvian Adjoint Theorem and Multi-Origin Bush Sensitivity (MOBA)}
+Introduce an auxiliary link impedance barrier $\tau_a \ge 0$ so effective link latency is $t_a(x_a)+\tau_a$ ($\tau_a=0$ is open; $\tau_a\to\infty$ deletes edge $a$). Differentiating the Wardrop KKT conditions on each origin $o$'s active equilibrium bush $A_o$ with shortest-path node potentials $\pi^{(o)}$ gives the symmetric linearized equilibrium system
+\begin{equation}
+H\,dx + d\tau = B^\top d\pi^{(o)} \quad\text{on } A_o, \qquad B_{A_o}\,dx^{(o)}_{A_o} = 0, \qquad dx = \sum_o dx^{(o)},
+\end{equation}
+where $H=\mathrm{diag}(t_a'(x_a^*))$ and $B\in\mathbb{R}^{|V|\times|E|}$ is the node-arc incidence matrix.
+
+\begin{theorem}[Pigouvian Adjoint Sensitivity]
+At Wardrop User Equilibrium $x^*$ with active origin bushes $\{A_o\}$, the exact first-order sensitivity of physical $\mathrm{TSTT}(x^*(\tau))$ with respect to all $|E|$ link barriers simultaneously satisfies
+\begin{equation}
+\frac{\partial\,\mathrm{TSTT}}{\partial\tau_a}\bigg|_{\tau=0} = -\lambda_a^*, \qquad \lambda^* = \sum_o \lambda^{(o)*},
+\end{equation}
+where $\{\lambda^{(o)*}\}$ uniquely minimizes the strictly convex quadratic circulation projection of the Pigouvian congestion externality vector $p_a = x_a^* t_a'(x_a^*)$:
+\begin{equation}
+\min_{\lambda^{(o)}\in\ker(B_{A_o})} \; \frac{1}{2}\left(\sum_o \lambda^{(o)}\right)^{\!\top}\! H \left(\sum_o \lambda^{(o)}\right) - p^\top \left(\sum_o \lambda^{(o)}\right).
+\label{eq:moba}
+\end{equation}
+\end{theorem}
+
+\emph{Proof sketch.} The gradient of physical $\mathrm{TSTT}$ is $g_a = t_a(x_a^*) + p_a$. On $A_o$, Wardrop equality gives $t_a(x_a^*) = (B^\top \pi^{(o)})_a$, which is orthogonal to every circulation $\lambda^{(o)}\in\ker(B_{A_o})$, so $g^\top \lambda^{(o)} = p^\top \lambda^{(o)}$. By the KKT conditions of \eqref{eq:moba}, $H\lambda^* - p = B^\top \mu^{(o)}$ on $A_o$. Hence $d\mathrm{TSTT} = \sum_o g^\top dx^{(o)} = \sum_o (H\lambda^* - B^\top \mu^{(o)})^\top dx^{(o)} = (\lambda^*)^\top H\,dx = \sum_o (\lambda^{(o)*})^\top(B^\top d\pi^{(o)} - d\tau) = -(\lambda^*)^\top d\tau$. \hfill $\square$
+
+\textbf{Why Single-Graph Laplacian Adjoints Fail.} Aggregating $\bigoplus_o \ker(B_{A_o})$ into a single combined active graph $\ker(B_A)$ (\textbf{ALA}) is exact for single-origin networks—reproducing the analytic 4-node Braess gradient $[-0.8,+0.8,+0.8,-0.8,-1.6]$ to machine precision—but fails catastrophically on bidirectional multi-origin city grids because opposite-direction origin streams form fake 2-cycles $(u\to v\to u)$ that no individual driver can circulate on, collapsing $\lambda\approx x$. Restricting each origin's bush to positive-flow, zero-reduced-cost links ($\mathrm{rc}_o(a) = t_a + \pi_u^{(o)} - \pi_v^{(o)} \le 0.01\bar{t}$) preserves acyclic DAG bushes and matches central finite differences on all 76 Sioux Falls links with Pearson $r=0.974$ in $0.02\,$s.
+
+\subsection{Curing Active-Set Blindness: Reduced-Cost-Penalized Bush Adjoint (RC-MOBA)}
+Whenever a Braess street sits on a \emph{unique} shortest path whose competing detour carries a small positive reduced-cost gap ($\mathrm{rc}_o>0$), an infinitesimal barrier shifts zero flow until $\tau_a > \mathrm{rc}_o$, forcing $\partial\,\mathrm{TSTT}/\partial\tau_a = 0$. As shown in Section~\ref{sec:results}, this exact active-set blindness causes pure MOBA to score $0\%$ recall in Austin and miss Anaheim's \#1 link.
+
+We cure this blind spot without extra equilibrium solves by solving a second strictly convex QP (\textbf{RC-MOBA}) over near-optimal competing bypasses ($\tilde{A}_o = \{a : \mathrm{rc}_o(a) \le 0.15\bar{t}\}$) penalized by diagonal reduced-cost stiffness $R_o = \mathrm{diag}(\gamma\,\mathrm{rc}_o)$:
+\begin{equation}
+\min_{\lambda^{(o)}\in\ker(B_{\tilde{A}_o})} \; \frac{1}{2}\left(\sum_o \lambda^{(o)}\right)^{\!\top}\! H \left(\sum_o \lambda^{(o)}\right) + \frac{1}{2}\sum_o (\lambda^{(o)})^\top R_o \lambda^{(o)} - p^\top \left(\sum_o \lambda^{(o)}\right).
+\label{eq:rcmoba}
+\end{equation}
+Using cached sparse LU factorizations per cyclic origin bush, block coordinate projections converge monotonically in $0.2$--$1.4\,$s. Finally, to separate \emph{indispensable jammed highways} ($v/c>1.2$, where marginal tolling helps but deletion triggers severe gridlock) from \emph{true Braess shortcuts}, our unified \textbf{AGBD} score damps by self-congestion:
+\begin{equation}
+s_a^{\mathrm{AGBD}} = \frac{\min\!\left(g_a^{\mathrm{MOBA}},\; g_a^{\mathrm{RC-MOBA}}\right)}{1 + (v_a/c_a)^2}.
+\end{equation}
+We verify the top $B=30$ ranked candidates via independent cold-start BFW solves. For high-$k$ multi-edge discovery ($k=1\dots 10$), we iteratively re-solve equilibrium and AGBD scores after each closure, deduplicating consecutive serial segments of identical named streets and strictly re-verifying $k\in\{1,3,5,10\}$ at $\mathrm{RG}\le 10^{-6}$.
+
+\subsection{Datasets and Uniform Rush-Hour Calibration}
+We evaluate 5 standard TNTP networks (\textbf{Sioux Falls, Eastern Massachusetts, Anaheim, Winnipeg, Chicago-Sketch}, filtering out virtual centroid connectors via \texttt{<FIRST THRU NODE>}) and \textbf{8 real U.S.\ cities} (\textbf{Boston, Manhattan, San Francisco, Chicago, Seattle, Pittsburgh, Washington DC, Austin}):
+\begin{itemize}
+\item \textbf{Road Supply:} Largest strongly connected OpenStreetMap arterial + collector driving graph (\texttt{motorway} through \texttt{tertiary} plus \texttt{\_link} ramps) within $3.0$--$3.5\,$km of each city core ($1{,}165$--$3{,}809$ directed edges).
+\item \textbf{Real Commute Demand:} U.S.\ Census \textbf{LODES8} (\texttt{od\_main\_JT00\_2021}) tract-to-tract home-to-work trips across the $25\,$km metro commuter shed with at least one core endpoint; external suburban tracts load onto their nearest outer-ring arterial cordon gateway.
+\item \textbf{Principled Rush-Hour Calibration:} Each city's LODES matrix is scaled deterministically by one uniform scalar via bisection so baseline Wardrop UE matches realistic urban peak \textbf{Travel Time Index $\mathrm{TTI}=\mathrm{TSTT}/\mathrm{TSTT}_{\text{free-flow}}=1.40$}, eliminating hand-tuning while enabling demand sweeps from $0.6\times$ to $1.4\times$.
+\end{itemize}
+
+\section{Empirical Results}
+\label{sec:results}
+
+\subsection{Algorithmic Benchmark Against Exhaustive Ground Truth}
+We ran \textbf{100\% exhaustive single-edge ground truth} on 5 networks—including \textbf{all 1,403 streets in Pittsburgh} and \textbf{all 1,546 streets in Austin}—comparing AGBD against 11 baselines at budget $B=30$ (Figure~\ref{fig:benchmark}; Table~\ref{tab:bench}). Sioux Falls yielded a verified null ($0$ single-edge Braess links at $1.0\times$ demand).
+
+\begin{table}[htbp]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3.0pt}
+\caption{Head-to-head Top-30 Braess discovery against 100\% exhaustive brute-force ground truth.}
+\label{tab:bench}
+\begin{tabular}{llrrrrrr}
+\toprule
+\textbf{Network ($|E|$, GT)} & \textbf{Method} & \textbf{H@15} & \textbf{H@30} & \textbf{Rec@30} & \textbf{Rank} & \textbf{Recov.} & \textbf{Speedup} \\
+\midrule
+Eastern Mass.\ (258, 1) & \textbf{AGBD Hybrid (Ours)} & \textbf{1} & \textbf{1} & \textbf{100.0\%} & \textbf{\#1} & \textbf{100.0\%} & \textbf{4.6$\times$} \\
+ & MOBA-BER (Ours) & \textbf{1} & \textbf{1} & \textbf{100.0\%} & \textbf{\#1} & \textbf{100.0\%} & \textbf{5.9$\times$} \\
+ & Cong.\ / Eff.\ Res.\ / Random & 0 & 0 & 0.0\% & \#32--\#108 & 0.0\% & 5.2--5.8$\times$ \\
+\midrule
+Anaheim (914, 24) & \textbf{MOBA-BER (Ours)} & \textbf{4} & \textbf{6} & \textbf{25.0\%} & \#166 & 30.6\% & \textbf{15.4$\times$} \\
+ & \textbf{AGBD Hybrid (Ours)} & \textbf{4} & \textbf{4} & \textbf{16.7\%} & \#146 & 23.1\% & \textbf{13.8$\times$} \\
+ & ALA / Betw.\ / Eff.\ Res.\ / Cong. & 0 & 0 & \textbf{0.0\%} & \#136--\#480 & \textbf{0.0\%} & 14.8--17.8$\times$ \\
+ & Random (5-seed avg) & 0.2 & 1.0 & 4.2\% & \#308 & 16.3\% & 20.0$\times$ \\
+\midrule
+Pittsburgh (1,403, 34) & \textbf{AGBD Hybrid (Ours)} & \textbf{5} & \textbf{8} & \textbf{23.5\%} & \textbf{\#4} & \textbf{100.0\%} & \textbf{28.5$\times$} \\
+ & \textbf{MOBA-BER (Ours)} & \textbf{8} & \textbf{8} & \textbf{23.5\%} & \textbf{\#4} & \textbf{100.0\%} & \textbf{38.0$\times$} \\
+ & ALA / Betw.\ / Eff.\ Res.\ / Cong. & 0 & 0 & \textbf{0.0\%} & \#133--\#1,110 & \textbf{0.0\%} & 28.8--49.2$\times$ \\
+ & Random (5-seed avg) & 0.4 & 0.8 & 2.4\% & \#389 & 6.8\% & 35.2$\times$ \\
+\midrule
+Austin (1,546, 13) & \textbf{AGBD Hybrid (Ours)} & \textbf{4} & \textbf{6} & \textbf{46.2\%} & \textbf{\#1} & \textbf{100.0\%} & \textbf{33.1$\times$} \\
+ & Exact MOBA Only (ablation) & 0 & 0 & \textbf{0.0\%} & \#1,060 & \textbf{0.0\%} & 46.1$\times$ \\
+ & ALA / Betw.\ / Cong.\ / DIMR & 0 & 0 & \textbf{0.0\%} & \#185--\#1,238 & \textbf{0.0\%} & 34.0--68.5$\times$ \\
+ & Eff.\ Resistance Low \cite{shen2026} & 2 & 4 & 30.8\% & \#693 & 100.0\% & 41.2$\times$ \\
+ & Random (5-seed avg) & 0.0 & 0.4 & 3.1\% & \#753 & 25.5\% & 40.1$\times$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig2_benchmark_recall_speedup.pdf}
+\caption{\textbf{Algorithmic accuracy and scaling.} Top-30 Braess recall (A), recovery of the \#1 best closure (B), and wall-clock speedup vs.\ exhaustive brute force (C) across ground-truth benchmarks.}
+\label{fig:benchmark}
+\end{figure}
+
+Every standard graph and congestion heuristic—Betweenness, Effective Resistance, High Congestion, and single-graph Laplacian (ALA)—scored \textbf{0/30} on both Anaheim and Pittsburgh. Meanwhile, Austin provides a razor-sharp ablation proof: exact infinitesimal MOBA scored \textbf{0\%} (rank \#1,060), whereas RC-MOBA immediately exposed the latent bypasses, jumping recall to \textbf{46.2\%} and ranking Evergreen Avenue \textbf{\#1 out of 1,546 streets} at \textbf{33.1$\times$ speedup}.
+
+\subsection{Named Real-World Streets, Local Corridor Speedup, and Annualized Savings}
+Across our 8 U.S.\ cities, \textbf{7 of 8} contained independently verified, connectivity-preserving Braess streets strictly exceeding $5\times$ solver gap (downtown Chicago was a clean null at top-30). Because one 100--300\,m block serves only $\sim$10\%--34\% of metro trips, citywide averages ($-0.009\%$ to $-0.057\%$) mask dramatic local corridor relief. Evaluating exact Wardrop shortest-path times strictly on affected OD pairs ($|\Delta\pi_{od}|/\pi_{od}>\max(10\,\mathrm{RG},5\times 10^{-4})$) and downstream bottlenecks exposes clear commuter gains (Table~\ref{tab:local}; Figure~\ref{fig:maps}).
+
+\begin{table}[htbp]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{4.5pt}
+\caption{Verified single-edge Braess discoveries, affected-OD corridor speedups, and annualized peak-hour vehicle-hours saved under two explicit assumptions: conservative 250 AM-peak hrs/yr (weekday mornings) and standard 500 AM+PM peak hrs/yr.}
+\label{tab:local}
+\begin{tabular}{llrrrrr}
+\toprule
+\textbf{Network} & \textbf{Top Closed Street} & \textbf{Citywide} & \textbf{Affected ODs} & \textbf{Max OD} & \textbf{Peak Relief} & \textbf{Veh-Hrs/Yr (250 / 500)} \\
+\midrule
+Eastern Mass. & Link 60$\to$32 & $-0.570\%$ & \textbf{$-2.18\%$} & \textbf{$-13.29\%$} & \textbf{$-31.86\%$} & 669 / 1,338 \\
+Anaheim & Link 144$\to$264 & $-0.110\%$ & \textbf{$-0.22\%$} & \textbf{$-3.09\%$} & \textbf{$-21.65\%$} & 6,053 / 12,106 \\
+Manhattan, NY & East 23rd St (FDR) & $-0.057\%$ & \textbf{$-1.01\%$} & \textbf{$-10.46\%$} & \textbf{$-16.96\%$} & 434 / 868 \\
+Seattle, WA & Boren Ave (SLU) & $-0.049\%$ & \textbf{$-0.20\%$} & \textbf{$-3.62\%$} & \textbf{$-8.17\%$} & 576 / 1,152 \\
+Pittsburgh, PA & North Shore Ramp & $-0.029\%$ & \textbf{$-0.12\%$} & $-0.72\%$ & $-3.53\%$ & 138 / 276 \\
+Austin, TX & Evergreen Ave & $-0.029\%$ & $-0.07\%$ & $-0.56\%$ & $-1.00\%$ & 110 / 220 \\
+Washington, DC & 7th St NW/SW (Mall) & $-0.021\%$ & $-0.07\%$ & $-1.20\%$ & \textbf{$-7.54\%$} & 533 / 1,066 \\
+Boston, MA & Tremont St & $-0.015\%$ & $-0.04\%$ & \textbf{$-8.76\%$} & \textbf{$-14.32\%$} & 289 / 577 \\
+San Francisco & Powell St (Union Sq) & $-0.009\%$ & $-0.002\%$ & \textbf{$-2.79\%$} & \textbf{$-9.63\%$} & 85 / 169 \\
+Winnipeg & Link 632$\to$631 & $-0.007\%$ & $-0.04\%$ & $-0.37\%$ & $-1.09\%$ & 253 / 507 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig3_city_braess_maps.pdf}
+\caption{\textbf{Real-world city street maps of verified Braess closures and resulting congestion relief.} Exact OpenStreetMap arterial grids for Manhattan, Seattle, Pittsburgh, and Boston highlighting the removed Braess street (red), downstream bottlenecks sped up by $>0.25\%$ (teal), and minor reroute absorption (amber).}
+\label{fig:maps}
+\end{figure}
+
+Every discovered street corresponds to a recognizable urban pinch point: Manhattan's East 23rd Street westbound FDR feeder (plus Clarkson Street off the West Side Highway, $-0.029\%$), Seattle's Boren/Fairview diagonal feeding South Lake Union / I-5 Mercer congestion, Boston's Tremont Street and East Boston Maverick Square tunnel approach, Pittsburgh's Route 65 North Shore ramp and downtown Ross/Forbes corridors, DC's 7th Street Mall crossing and Pennsylvania Avenue NW, Austin's South Congress/Lamar cut-throughs (Evergreen Ave \& West Mary St), and San Francisco's Powell Street at Union Square.
+
+\subsection{Scaling to $k=10$ Simultaneous Closures and the Finite Capacity Law}
+Where brute-force $k=10$ search requires $10^{23}$--$10^{29}$ solves, iterative AGBD scales cleanly across 7 major networks (Table~\ref{tab:highk}; Figure~\ref{fig:highk}A).
+
+\begin{table}[htbp]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{4.5pt}
+\caption{Cumulative citywide travel-time reduction across $k=1\dots 10$ simultaneous closures vs.\ greedy busiest-street closure baseline.}
+\label{tab:highk}
+\begin{tabular}{lrrrrrr}
+\toprule
+\textbf{Network} & \textbf{$k=1$} & \textbf{$k=5$} & \textbf{Peak $k^*$ (Gain)} & \textbf{$k=10$} & \textbf{Peak Veh-Hrs/Yr} & \textbf{Greedy Cong.\ ($k=3$)} \\
+\midrule
+Boston, MA & $-0.015\%$ & $-0.045\%$ & \textbf{$-0.101\%$} ($k^*=8$, \textbf{6.6$\times$}) & $-0.095\%$ & \textbf{1,913 / 3,826} & $+119.9\%$ worse \\
+Manhattan, NY & $-0.057\%$ & $-0.100\%$ & \textbf{$-0.102\%$} ($k^*=8$, \textbf{1.8$\times$}) & $-0.080\%$ & \textbf{779 / 1,558} & $+26.2\%$ ($k=1$) \\
+Seattle, WA & $-0.049\%$ & $-0.073\%$ & \textbf{$-0.080\%$} ($k^*=6$, \textbf{1.6$\times$}) & $-0.054\%$ & \textbf{936 / 1,872} & $+27.7\%$ worse \\
+Pittsburgh, PA & $-0.029\%$ & $-0.048\%$ & \textbf{$-0.048\%$} ($k^*=5$, \textbf{1.6$\times$}) & $-0.029\%$ & \textbf{227 / 455} & $+55.9\%$ worse \\
+Washington, DC & $-0.021\%$ & $-0.045\%$ & \textbf{$-0.046\%$} ($k^*=6$, \textbf{2.2$\times$}) & $-0.043\%$ & \textbf{1,163 / 2,327} & $+3{,}084.6\%$ worse \\
+Anaheim (TNTP) & $-0.033\%$ & $+0.027\%$ & \textbf{$-0.056\%$} ($k^*=3$, \textbf{1.7$\times$}) & $+0.541\%$ & \textbf{3,105 / 6,211} & $+9.1\%$ worse \\
+Austin, TX & $-0.029\%$ & $+0.023\%$ & \textbf{$-0.034\%$} ($k^*=2$, \textbf{1.2$\times$}) & $+0.375\%$ & \textbf{130 / 261} & $+30.8\%$ ($k=2$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Two sharp laws emerge: (1) greedily closing the busiest streets is universally catastrophic ($+9\%$ to $+3{,}085\%$ worse); and (2) every city exhibits a \textbf{Finite Braess Capacity $k^*$} ($k^*=2$ in Austin, $3$ in Anaheim, $5$--$8$ in dense multi-bottleneck metros)—pushing beyond $k^*$ exhausts beneficial shortcuts and degrades traffic. Notably, Seattle displays a pronounced multi-edge interaction jump at $k=5$ when adding Denny Way ($-0.047\%\to -0.073\%$).
+
+\subsection{The Rush-Hour Band-Pass Law and Universal Structural Motifs}
+Demand sweeps from $0.6\times$ to $1.4\times$ (Figure~\ref{fig:highk}B) confirm that real-world Braess's paradox is a \textbf{rush-hour band-pass phase transition}: closing a Braess street \emph{hurts} at light off-peak demand ($0.6\times$) in 8 of 9 networks, peaks squarely in normal rush hour ($0.8\times$--$1.2\times$, e.g., Manhattan $-0.089\%$ and Pittsburgh $-0.085\%$ at $0.8\times$; Anaheim $-0.217\%$ at $1.2\times$), and often flips harmful again at extreme saturation ($1.4\times$). Manhattan, DC, and Austin remain strictly Braess-beneficial across all three BPR exponents $\beta\in\{2,4,6\}$. Practically, this favors \textbf{time-of-day rush-hour restrictions} over permanent 24/7 barriers.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig4_high_k_and_bandpass.pdf}
+\caption{\textbf{High-$k$ finite capacity and the rush-hour band-pass law.} (A) Cumulative citywide travel-time reductions across $k=1\dots 10$ simultaneous closures. (B) Travel-time change vs.\ demand multiplier showing universal peak savings inside the $0.8\times$--$1.2\times$ rush-hour band.}
+\label{fig:highk}
+\end{figure}
+
+Finally, auditing structural and flow-regime features across all \textbf{3,189 evaluated physical roads} ($100$ verified Braess vs.\ $3{,}089$ non-Braess; Figure~\ref{fig:motifs}) establishes \textbf{Bottleneck Feed Ratio} $= (\max_{e\in\mathrm{in}(u)} v_e/c_e + \max_{e\in\mathrm{out}(v)} v_e/c_e)/(v_a/c_a + 0.1)$ as the primary universal motif (median \textbf{2.22 vs.\ 1.73}, Mann-Whitney $p=0.0013$), alongside lower own capacity (mean $2{,}055$ vs.\ $2{,}780$, $p=0.049$) and $12\times$ lower own Pigouvian externality ($0.040$ vs.\ $0.493$). A 5-fold cross-validated Random Forest using purely local topological and flow features achieves \textbf{ROC-AUC $= 0.722$}. Real urban Braess traps are not congested main arteries—they are \textbf{quiet shortcuts feeding loud bottlenecks}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig5_structural_motifs.pdf}
+\caption{\textbf{Universal structural motif across 3,189 audited roads.} (A) Verified Braess traps exhibit significantly higher bottleneck-feed ratios ($p=0.0013$). (B) Top Random Forest predictors achieving 5-fold CV ROC-AUC $= 0.722$ without running equilibrium gradients.}
+\label{fig:motifs}
+\end{figure}
+
+\section{Limitations and Conclusion}
+\textbf{Honest Nulls and Scope.} Sioux Falls ($1.0\times$), Chicago-Sketch, and downtown Chicago (OSM, top-30) produced zero verified single-edge Braess closures above our strict $5\times$-gap filter, suggesting flat, highly redundant street grids are naturally more resistant than river- or diagonal-constrained cities. Static BPR Wardrop assignment omits traffic signal optimization, queue spillback, mode shift, and residential alley cut-throughs (which planners must traffic-calm alongside any peak arterial restriction).
+
+\textbf{Conclusion.} \textbf{Adjoint-Guided Braess Discovery (AGBD)} transforms real-world Braess discovery from an intractable brute-force puzzle into a sub-second differentiable tool, achieving $5\times$--$38\times$ single-edge speedups, scaling to $k=10$ simultaneous closures, and revealing actionable rush-hour interventions and universal laws governing congested urban street networks.
+
+\begin{thebibliography}{14}
+\bibitem{braess1968} D.\ Braess, ``\"Uber ein Paradoxon aus der Verkehrsplanung,'' \emph{Unternehmensforschung}, 12:258--268, 1968.
+\bibitem{youn2008} H.\ Youn, M.\ T.\ Gastner, and H.\ Jeong, ``Price of anarchy in transportation networks: Efficiency and optimality control,'' \emph{Phys.\ Rev.\ Lett.}, 101(12):128701, 2008.
+\bibitem{bagloee2014} S.\ A.\ Bagloee, M.\ Sarvi, and G.\ Currie, ``A heuristic methodology to tackle the Braess Paradox detecting problem tailored for real road networks,'' \emph{Transportmetrica A}, 10(5):437--456, 2014.
+\bibitem{bagloee2019} S.\ A.\ Bagloee, M.\ Sarvi, and M.\ Patriksson, ``A hybrid branch-and-bound and Benders decomposition algorithm for the network design problem / no-car zones,'' \emph{Transp.\ Res.\ Part A}, 2019.
+\bibitem{tobin1988} R.\ L.\ Tobin and T.\ L.\ Friesz, ``Sensitivity analysis for equilibrium network flow,'' \emph{Transp.\ Sci.}, 22(4):242--250, 1988.
+\bibitem{josefsson2007} M.\ Josefsson and M.\ Patriksson, ``Sensitivity analysis of separable traffic equilibria with application to bilevel optimization in network design,'' \emph{Transp.\ Res.\ Part B}, 41(1):4--31, 2007.
+\bibitem{mitradjieva2013} M.\ Mitradjieva and P.\ O.\ Lindberg, ``The stiff is moving—conjugate direction Frank-Wolfe methods with applications to traffic assignment,'' \emph{Transp.\ Sci.}, 47(2):280--293, 2013.
+\bibitem{li2020} J.\ Li, J.\ Yu, Y.\ Nie, and Z.\ Wang, ``End-to-end learning and intervention in games,'' \emph{NeurIPS}, arXiv:2010.13834, 2020.
+\bibitem{li2022} J.\ Li, J.\ Yu, Q.\ Wang, B.\ Liu, Z.\ Wang, and Y.\ M.\ Nie, ``Differentiable bilevel programming for Stackelberg congestion games,'' arXiv:2209.07618, 2022.
+\bibitem{seo2026} T.\ Seo, ``UNsim: End-to-end differentiable network traffic simulation with dynamic route choice,'' arXiv:2604.11380, 2026.
+\bibitem{fiorenza2026} D.\ Fiorenza, D.\ Gorla, and I.\ Salvo, ``An incremental algorithm for checking the possibility of Braess paradox in dynamic nets,'' \emph{FSTTCS}, arXiv:2609.24719, 2026.
+\bibitem{shen2026} J.\ Shen, ``When edge importance disagrees: Resistance-ranked versus betweenness pruning on urban road networks,'' \emph{ACM SIGSPATIAL}, arXiv:2609.29540, 2026.
+\bibitem{lee2026} E.\ Lee, G.\ Kim, and K.\ Sohn, ``Large language model assisted transportation planning through a differentiable user equilibrium layer,'' arXiv:2610.16140, 2026.
+\bibitem{hong2026} T.\ Hong and Y.\ Kim, ``Learning behavioral parameters of network equilibrium models from aggregate mobility data,'' arXiv:2610.35723, 2026.
+\end{thebibliography}
+
+\end{document}
