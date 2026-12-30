@@ -5,4 +5,5 @@ __pycache__/
 cache/
 data/raw/
 data/cache/
+arxiv_submission.tar.gz
 .DS_Store

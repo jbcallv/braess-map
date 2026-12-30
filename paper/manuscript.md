@@ -1,6 +1,6 @@
 # Differentiable Discovery of Real-World Braess's Paradox Subgraphs
 
-**Braess-Map Research Project** · [jbcallv.com](https://jbcallv.com) · [github.com/jbcallv/braess-map](https://github.com/jbcallv/braess-map)
+**Joseph Call** · `jbcallv@gmail.com` · [jbcallv.com](https://jbcallv.com) · [github.com/jbcallv/braess-map](https://github.com/jbcallv/braess-map)
 
 ## Abstract
 
