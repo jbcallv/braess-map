@@ -173,7 +173,7 @@ Austin (1,546, 13) & \textbf{AGBD Hybrid (Ours)} & \textbf{4} & \textbf{6} & \te
 \begin{figure}[H]
 \centering
 \includegraphics[width=\textwidth]{figures/fig2_benchmark_recall_speedup.pdf}
-\caption{\textbf{Algorithmic accuracy and scaling.} Top-30 Braess recall (A), recovery of the \#1 best closure (B), and wall-clock speedup vs.\ exhaustive brute force (C) across ground-truth benchmarks.}
+\caption{\textbf{Algorithmic breakthrough against exhaustive ground truth.} (A) Top-30 Braess recall across four exhaustive ground-truth networks showing every classic graph and congestion heuristic scoring 0/30 on Anaheim and Pittsburgh while AGBD jumps Austin from 0\% to 46.2\% (Rank \#1,060 to \#1). (B) Single-edge wall-clock speedup scaling up to 38$\times$--46$\times$ vs.\ brute force, alongside the $1.8\times 10^{29}$ combinatorial barrier overcome at $k=10$.}
 \label{fig:benchmark}
 \end{figure}
 
@@ -209,7 +209,7 @@ Winnipeg & Link 632$\to$631 & $-0.007\%$ & $-0.04\%$ & $-0.37\%$ & $-1.09\%$ & 2
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=0.95\textwidth]{figures/fig3_city_braess_maps.pdf}
-\caption{\textbf{Real-world city street maps of verified Braess closures and resulting congestion relief.} Exact OpenStreetMap arterial grids for Manhattan, Seattle, Pittsburgh, and Boston highlighting the removed Braess street (red), downstream bottlenecks sped up by $>0.25\%$ (teal), and minor reroute absorption (amber).}
+\caption{\textbf{Real-world city street maps of verified Braess closures and resulting congestion relief.} Minimalist OpenStreetMap arterial cartography for Manhattan, Boston, Seattle, and Washington, DC highlighting the removed Braess shortcut (crimson), relieved downstream bottlenecks (teal), and minor reroute absorption (amber).}
 \label{fig:maps}
 \end{figure}
 
@@ -241,22 +241,22 @@ Austin, TX & $-0.029\%$ & $+0.023\%$ & \textbf{$-0.034\%$} ($k^*=2$, \textbf{1.2
 
 Two sharp laws emerge: (1) greedily closing the busiest streets is universally catastrophic ($+9\%$ to $+3{,}085\%$ worse); and (2) every city exhibits a \textbf{Finite Braess Capacity $k^*$} ($k^*=2$ in Austin, $3$ in Anaheim, $5$--$8$ in dense multi-bottleneck metros)---pushing beyond $k^*$ exhausts beneficial shortcuts and degrades traffic. Notably, Seattle displays a pronounced multi-edge interaction jump at $k=5$ when adding Denny Way ($-0.047\%\to -0.073\%$).
 
-\subsection{The Rush-Hour Band-Pass Law and Universal Structural Motifs}
-Demand sweeps from $0.6\times$ to $1.4\times$ (Figure~\ref{fig:highk}B) confirm that real-world Braess's paradox is a \textbf{rush-hour band-pass phase transition}: closing a Braess street \emph{hurts} at light off-peak demand ($0.6\times$) in 8 of 9 networks, peaks squarely in normal rush hour ($0.8\times$--$1.2\times$, e.g., Manhattan $-0.089\%$ and Pittsburgh $-0.085\%$ at $0.8\times$; Anaheim $-0.217\%$ at $1.2\times$), and often flips harmful again at extreme saturation ($1.4\times$). Manhattan, DC, and Austin remain strictly Braess-beneficial across all three BPR exponents $\beta\in\{2,4,6\}$. Practically, this favors \textbf{time-of-day rush-hour restrictions} over permanent 24/7 barriers.
-
-\begin{figure}[H]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=\textwidth]{figures/fig4_high_k_and_bandpass.pdf}
-\caption{\textbf{High-$k$ finite capacity and the rush-hour band-pass law.} (A) Cumulative citywide travel-time reductions across $k=1\dots 10$ simultaneous closures. (B) Travel-time change vs.\ demand multiplier showing universal peak savings inside the $0.8\times$--$1.2\times$ rush-hour band.}
+\caption{\textbf{Finite Braess capacity up to $k=10$ simultaneous closures vs.\ naive busiest-street closure.} (A) Cumulative citywide travel-time reduction peaking at each city's natural ceiling $k^*$ (circled; up to 6.6$\times$ in Boston) before exhausting capacity in Austin ($k^*=2$) and Anaheim ($k^*=3$). (B) Catastrophic gridlock ($+7.8\%$ to $+3{,}085\%$) caused by naively closing the most congested streets.}
 \label{fig:highk}
 \end{figure}
 
-Finally, auditing structural and flow-regime features across all \textbf{3,189 evaluated physical roads} ($100$ verified Braess vs.\ $3{,}089$ non-Braess; Figure~\ref{fig:motifs}) establishes \textbf{Bottleneck Feed Ratio} $= (\max_{e\in\mathrm{in}(u)} v_e/c_e + \max_{e\in\mathrm{out}(v)} v_e/c_e)/(v_a/c_a + 0.1)$ as the primary universal motif (median \textbf{2.22 vs.\ 1.73}, Mann-Whitney $p=0.0013$), alongside lower own capacity (mean $2{,}055$ vs.\ $2{,}780$, $p=0.049$) and $12\times$ lower own Pigouvian externality ($0.040$ vs.\ $0.493$). A 5-fold cross-validated Random Forest using purely local topological and flow features achieves \textbf{ROC-AUC $= 0.722$}. Real urban Braess traps are not congested main arteries---they are \textbf{quiet shortcuts feeding loud bottlenecks}.
+\subsection{The Rush-Hour Band-Pass Law and Universal Structural Motifs}
+Demand sweeps from $0.6\times$ to $1.4\times$ (Figure~\ref{fig:motifs}A) confirm that real-world Braess's paradox is a \textbf{rush-hour band-pass phase transition}: closing a Braess street \emph{hurts} at light off-peak demand ($0.6\times$) in 8 of 9 networks, peaks squarely in normal rush hour ($0.8\times$--$1.2\times$, e.g., Manhattan $-0.089\%$ and Pittsburgh $-0.085\%$ at $0.8\times$; Anaheim $-0.217\%$ at $1.2\times$), and often flips harmful again at extreme saturation ($1.4\times$). Manhattan, DC, and Austin remain strictly Braess-beneficial across all three BPR exponents $\beta\in\{2,4,6\}$. Practically, this favors \textbf{time-of-day rush-hour restrictions} over permanent 24/7 barriers.
 
-\begin{figure}[H]
+Finally, auditing structural and flow-regime features across all \textbf{3,189 evaluated physical roads} ($100$ verified Braess vs.\ $3{,}089$ non-Braess; Figure~\ref{fig:motifs}B) establishes \textbf{Bottleneck Feed Ratio} $= (\max_{e\in\mathrm{in}(u)} v_e/c_e + \max_{e\in\mathrm{out}(v)} v_e/c_e)/(v_a/c_a + 0.1)$ as the primary universal motif (median \textbf{2.22 vs.\ 1.73}, Mann-Whitney $p=0.0013$), alongside lower own capacity (mean $2{,}055$ vs.\ $2{,}780$, $p=0.049$) and $12\times$ lower own Pigouvian externality ($0.040$ vs.\ $0.493$). A 5-fold cross-validated Random Forest using purely local topological and flow features achieves \textbf{ROC-AUC $= 0.722$}. Real urban Braess traps are not congested main arteries---they are \textbf{quiet shortcuts feeding loud bottlenecks}.
+
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=\textwidth]{figures/fig5_structural_motifs.pdf}
-\caption{\textbf{Universal structural motif across 3,189 audited roads.} (A) Verified Braess traps exhibit significantly higher bottleneck-feed ratios ($p=0.0013$). (B) Top Random Forest predictors achieving 5-fold CV ROC-AUC $= 0.722$ without running equilibrium gradients.}
+\caption{\textbf{Two universal urban-physics laws.} (A) Demand-sweep phase transition showing Braess savings concentrated inside the 80\%--120\% rush-hour band-pass window. (B) Bottleneck feed ratio separation across 3,189 audited roads ($p=0.0013$, 5-fold CV ROC-AUC $= 0.722$).}
 \label{fig:motifs}
 \end{figure}
 

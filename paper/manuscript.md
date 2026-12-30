@@ -162,7 +162,7 @@ Sweeping traffic demand from 60% (light off-peak) to 140% (extreme gridlock) acr
 
 **Policy implication:** Real Braess traps are rush-hour phenomena, arguing directly for **time-of-day peak turn restrictions or dynamic curb gates** rather than permanent 24/7 closures.
 
-![Figure 4: Multi-Edge Scaling to k=10 and Rush-Hour Band-Pass Phase Transition](figures/fig4_high_k_and_bandpass.png)
+![Figure 4: Finite Braess Capacity up to k=10 Closures vs. Naive Busiest-Street Gridlock](figures/fig4_high_k_and_bandpass.png)
 
 ### 4.5 Universal Structural Motif: Quiet Shortcuts Feeding Loud Bottlenecks
 Across all **3,189 audited physical roads** (100 verified Braess vs. 3,089 non-Braess; `results/motif_enrichment.csv`), one structural signature dominates universally (Figure 5):
@@ -172,7 +172,7 @@ Across all **3,189 audited physical roads** (100 verified Braess vs. 3,089 non-B
 
 In plain terms: **urban Braess traps are never the city's jammed main arteries—they are quiet, lower-capacity shortcuts, diagonals, and ramps that funnel selfish traffic directly into loud downstream bottlenecks.**
 
-![Figure 5: Universal Structural Motif Analysis](figures/fig5_structural_motifs.png)
+![Figure 5: Two Universal Urban-Physics Laws (Rush-Hour Band-Pass & Quiet Shortcuts Feeding Loud Bottlenecks)](figures/fig5_structural_motifs.png)
 
 ---
 
