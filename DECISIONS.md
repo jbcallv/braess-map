@@ -196,3 +196,13 @@ Where exhaustive $k = 10$ search would require $\binom{|E|}{10} \in [10^{23}, 10
 - **Pittsburgh, PA ($k^* = 5$):** `-0.0291%` ($k=1$) $\to$ **`-0.0480%`** ($k=5$, **1.65× gain**, $\text{RG} = 7.5\times 10^{-7}$), remaining **`-0.0293%`** at $k=10$.
 - **Washington, DC ($k^* = 6$):** `-0.0211%` ($k=1$) $\to$ **`-0.0454%`** ($k=5$) $\to$ **`-0.0461%`** ($k=6$, **2.18× gain**, **1,163 / 2,327 annual veh-hrs saved**), remaining **`-0.0425%`** at $k=10$.
 - **Finite-Capacity Saturation in Austin ($k^* = 2$) & Anaheim ($k^* = 3$):** Austin peaks at $k=2$ (`-0.0340%`), remains beneficial through $k=4$ (`-0.0206%`), and flips to penalties at $k=5 \dots 10$ (`+0.023%` to `+0.376%`). Anaheim peaks at $k=3$ (`-0.0564%`, **3,105 / 6,211 annual veh-hrs**), stays beneficial at $k=4$ (`-0.0099%`), and flips positive at $k=5 \dots 10$ (`+0.027%` to `+0.541%`).
+
+---
+
+## Post-v1 Errata & v2 Revision Log (arXiv:2612.48613v2)
+
+Following helpful reader feedback from `crazyAIor` on `arXiv:2612.48613v1` (2027-01-01), we verified and applied four precision fixes (zero changes to code or experimental results):
+1. **Theorem 1 & RC-MOBA Uniqueness:** Clarified that Eqs. (5)–(6) are convex (not strictly convex) in individual origin variables $\{\lambda^{(o)}\}$ whenever multiple origins share parallel active cycles, while the **aggregate sensitivity** $\lambda^* = \sum_o \lambda^{(o)*}$ is strictly unique whenever $H \succ 0$ on the aggregate circulation subspace (guaranteed in code via positive damping $H = \mathrm{diag}(t_a'(x_a^*) + \epsilon) \succ 0$).
+2. **Bagloee Citation Split:** Split merged Reference `[4]` into Bagloee, Sarvi & Patriksson (2017, *CACAIE* 32(4):319–343, `doi:10.1111/mice.12224`) and Bagloee, Ceder, Sarvi & Asadi (2019, *Transportation Research Part A* 121:251–264, `doi:10.1016/j.tra.2019.01.021`).
+3. **Exact Band-Pass Scope:** Aligned Abstract and Section 4.4 with `results/robustness_sweeps.csv`: across all 10 tested networks, peak savings occur strictly in $0.8\times\text{--}1.2\times$, closures hurt at $0.6\times$ in 9 of 10 networks (Eastern Mass. remains beneficial), and flip harmful at $1.4\times$ in 5 of 10 networks.
+4. **Table 4 Initialization Caption:** Clarified that Table 4 begins from AGBD's autonomous $k=1$ top selection (Anaheim Link `394->396`, `-0.033%`), whereas Table 3 evaluates the exhaustive single-edge optimum (Link `144->264`, `-0.110%`). Added Acknowledgments thanking `crazyAIor`.

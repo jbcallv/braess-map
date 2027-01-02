@@ -1,6 +1,6 @@
 # Braess-Map: Differentiable Discovery of Real-World Braess's Paradox Subgraphs
 
-Reproducible research codebase and manuscript artifact for **Adjoint-Guided Braess Discovery (AGBD)** ([jbcallv.com](https://jbcallv.com) · [paper.pdf](paper.pdf)) — scalable implicit differentiation through Wardrop User Equilibrium to discover verified single-edge and multi-edge ($k = 1 \dots 10$) Braess street closures on classic TNTP benchmarks and real U.S. cities (OpenStreetMap + U.S. Census LODES8).
+Reproducible research codebase and manuscript artifact for **Adjoint-Guided Braess Discovery (AGBD)** ([arXiv:2612.48613](https://arxiv.org/abs/2612.48613) · [jbcallv.com](https://jbcallv.com) · [paper.pdf](paper.pdf)) — scalable implicit differentiation through Wardrop User Equilibrium to discover verified single-edge and multi-edge ($k = 1 \dots 10$) Braess street closures on classic TNTP benchmarks and real U.S. cities (OpenStreetMap + U.S. Census LODES8).
 
 ## Key Results at a Glance
 - **Algorithmic Speedup & Recall:** Scores every road in a city in **0.09–1.46 seconds**, achieving **4.6×–38×** single-edge speedups over exhaustive brute force and recovering the **#1 Braess street** in Eastern Massachusetts (`#1/258`), Pittsburgh (`#4/1,403`), and Austin (`#1/1,546`, lifting recall from **0% to 46.2%** via reduced-cost bypass smoothing) while betweenness, effective-resistance, and congestion heuristics score **0/30** on Anaheim and Pittsburgh.
